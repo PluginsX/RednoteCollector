@@ -1,0 +1,36 @@
+{
+  "manifest_version": 3,
+  "name": "RednoteCollector",
+  "version": "1.0.0",
+  "description": "批量采集并下载小红书作者主页的视频与图文作品",
+  "permissions": ["storage", "activeTab", "scripting"],
+  "host_permissions": [
+    "https://www.xiaohongshu.com/*",
+    "https://edith.xiaohongshu.com/*",
+    "https://*.xhscdn.com/*",
+    "https://sns-video-bd.xhscdn.com/*",
+    "http://sns-video-bd.xhscdn.com/*",
+    "http://sns-webpic-qc.xhscdn.com/*",
+    "https://sns-webpic-qc.xhscdn.com/*",
+    "https://sns-video-hw.xhscdn.com/*",
+    "https://sns-video-al.xhscdn.com/*",
+    "https://cdn.jsdelivr.net/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": ["https://www.xiaohongshu.com/user/profile/*"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "background": {
+    "service_worker": "service-worker.js",
+    "type": "module"
+  },
+  "web_accessible_resources": [
+    {
+      "resources": ["panel/*", "picker/*"],
+      "matches": ["https://www.xiaohongshu.com/*"]
+    }
+  ]
+}
