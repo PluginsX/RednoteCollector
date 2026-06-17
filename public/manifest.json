@@ -3,6 +3,12 @@
   "name": "RednoteCollector",
   "version": "1.0.0",
   "description": "批量采集并下载小红书作者主页的视频与图文作品",
+  "icons": {
+    "16": "ico.png",
+    "32": "ico.png",
+    "48": "ico.png",
+    "128": "ico.png"
+  },
   "permissions": ["storage", "activeTab", "scripting"],
   "host_permissions": [
     "https://www.xiaohongshu.com/*",
@@ -29,7 +35,7 @@
   },
   "web_accessible_resources": [
     {
-      "resources": ["panel/*", "picker/*"],
+      "resources": ["panel/*", "picker/*", "src/image/ico.svg"],
       "matches": ["https://www.xiaohongshu.com/*"]
     }
   ]

@@ -81,6 +81,21 @@ const PANEL_CSS = `
   cursor: grabbing;
 }
 
+.rednote-floating-panel-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.rednote-floating-panel-logo {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  flex-shrink: 0;
+  pointer-events: none;
+}
+
 .rednote-floating-panel-title {
   font-size: 15px;
   font-weight: 600;
@@ -311,10 +326,21 @@ export class FloatingPanel {
     this.header = document.createElement('div');
     this.header.className = 'rednote-floating-panel-header';
 
+    const titleWrap = document.createElement('div');
+    titleWrap.className = 'rednote-floating-panel-title-wrap';
+
+    const logo = document.createElement('img');
+    logo.className = 'rednote-floating-panel-logo';
+    logo.src = chrome.runtime.getURL('src/image/ico.svg');
+    logo.alt = '';
+    titleWrap.appendChild(logo);
+
     const title = document.createElement('h2');
     title.className = 'rednote-floating-panel-title';
     title.textContent = this.options.title;
-    this.header.appendChild(title);
+    titleWrap.appendChild(title);
+
+    this.header.appendChild(titleWrap);
 
     const buttons = document.createElement('div');
     buttons.className = 'rednote-floating-panel-buttons';

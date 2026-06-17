@@ -22,7 +22,7 @@ dist/
 Thumbs.db
 
 # Test fixtures / temporary reference projects
-Test/
+Refrence/
 MuseumAgent_Client/
 
 # Local environment

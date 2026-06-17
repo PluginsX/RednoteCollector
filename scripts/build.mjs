@@ -8,11 +8,15 @@ const dist = resolve(root, 'dist');
 function copyAssets() {
   const panelDir = resolve(dist, 'panel');
   const pickerDir = resolve(dist, 'picker');
+  const imageDir = resolve(dist, 'src/image');
   mkdirSync(panelDir, { recursive: true });
   mkdirSync(pickerDir, { recursive: true });
+  mkdirSync(imageDir, { recursive: true });
   copyFileSync(resolve(root, 'src/panel/panel.html'), resolve(panelDir, 'panel.html'));
   copyFileSync(resolve(root, 'src/picker/picker.html'), resolve(pickerDir, 'picker.html'));
   copyFileSync(resolve(root, 'public/manifest.json'), resolve(dist, 'manifest.json'));
+  copyFileSync(resolve(root, 'src/image/ico.png'), resolve(dist, 'ico.png'));
+  copyFileSync(resolve(root, 'src/image/ico.svg'), resolve(imageDir, 'ico.svg'));
 }
 
 async function main() {
