@@ -6,13 +6,33 @@ import {
   padIndex,
   sanitizeFilename,
 } from '../shared/filename';
-import { fetchNoteDetail } from '../shared/messaging';
+import { fetchNoteDetail as fetchNoteDetailRaw } from '../shared/messaging';
 import { downloadM3u8AsMp4 } from '../shared/m3u8-downloader';
 
 async function fetchBlob(url: string): Promise<Blob> {
   const res = await fetch(url);
   if (!res.ok) throw new Error(`下载失败 HTTP ${res.status}`);
   return res.blob();
+}
+
+/**
+ * Wrap getDirectoryHandle with fallback for Edge's stricter iframe policy.
+ * In Edge, getDirectoryHandle({ create: true }) may throw NotAllowedError
+ * when called from an extension iframe. Fall back to the parent directory.
+ */
+async function getOrCreateDir(
+  parent: FileSystemDirectoryHandle,
+  name: string
+): Promise<FileSystemDirectoryHandle> {
+  try {
+    return await parent.getDirectoryHandle(name, { create: true });
+  } catch (err) {
+    if (err instanceof DOMException && err.name === 'NotAllowedError') {
+      console.warn(`[RednoteCollector] Edge: cannot create subdirectory "${name}" in iframe context, using parent`);
+      return parent;
+    }
+    throw err;
+  }
 }
 
 async function writeFile(
@@ -33,6 +53,29 @@ function isM3u8Url(url: string): boolean {
   return url.includes('.m3u8') || url.includes('m3u8');
 }
 
+/**
+ * Fetch note detail with retry (handles occasional Chrome failures).
+ */
+async function fetchNoteDetail(
+  noteId: string,
+  detailUrl: string,
+  tabId?: number,
+  listType?: 'video' | 'page'
+): Promise<NoteDetailResult> {
+  const maxRetries = 2;
+  for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    const result = await fetchNoteDetailRaw(noteId, detailUrl, tabId, listType);
+    if (!result.error) return result;
+    if (attempt < maxRetries) {
+      // Wait before retry (exponential backoff)
+      await new Promise((r) => setTimeout(r, (attempt + 1) * 1000));
+    } else {
+      return result;
+    }
+  }
+  return { noteId, type: 'page', title: '', desc: '', images: [], error: '重试耗尽' };
+}
+
 export async function downloadNote(
   item: NoteItem,
   rootDir: FileSystemDirectoryHandle,
@@ -51,7 +94,7 @@ export async function downloadNote(
   if (detail.type === 'video' && detail.videoUrl) {
     onProgress?.(10);
     if (config.createItemSubfolder) {
-      const videoDir = await targetDir.getDirectoryHandle('Video', { create: true });
+      const videoDir = await getOrCreateDir(targetDir, 'Video');
       let ext = 'mp4';
       if (isM3u8Url(detail.videoUrl)) {
         const { blob, ext: m3u8Ext } = await downloadM3u8AsMp4(
@@ -98,10 +141,7 @@ export async function downloadNote(
     throw new Error('无可下载的图文内容');
   }
 
-  const imageDir = config.createItemSubfolder
-    ? await targetDir.getDirectoryHandle('Image', { create: true })
-    : await targetDir.getDirectoryHandle('Image', { create: true });
-
+  const imageDir = await getOrCreateDir(targetDir, 'Image');
   const liveVideos = detail.liveVideos ?? [];
   const totalFiles = detail.images.length + liveVideos.length;
   let completed = 0;
@@ -150,12 +190,12 @@ async function resolveTargetDir(
   createItemSubfolder: boolean
 ): Promise<FileSystemDirectoryHandle> {
   const authorDirName = sanitizeFilename(authorName || '未知作者', 80);
-  const authorDir = await rootDir.getDirectoryHandle(authorDirName, { create: true });
-  const categoryDir = await authorDir.getDirectoryHandle(type === 'video' ? 'Video' : 'Page', { create: true });
+  let dir = await getOrCreateDir(rootDir, authorDirName);
+  dir = await getOrCreateDir(dir, type === 'video' ? 'Video' : 'Page');
   if (createItemSubfolder) {
-    return categoryDir.getDirectoryHandle(safeName, { create: true });
+    dir = await getOrCreateDir(dir, safeName);
   }
-  return categoryDir;
+  return dir;
 }
 
 function buildMarkdownWithExts(
