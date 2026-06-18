@@ -39,7 +39,8 @@ export async function downloadNote(
   config: DownloadConfig,
   usedNames: Set<string>,
   authorName?: string,
-  tabId?: number
+  tabId?: number,
+  onProgress?: (progress: number) => void
 ): Promise<void> {
   const detail = await fetchNoteDetail(item.noteId, item.detailUrl, tabId, item.type);
   if (detail.error) throw new Error(detail.error);
@@ -48,16 +49,23 @@ export async function downloadNote(
   const targetDir = await resolveTargetDir(rootDir, detail.type, authorName, safeName, config.createItemSubfolder);
 
   if (detail.type === 'video' && detail.videoUrl) {
+    onProgress?.(10);
     if (config.createItemSubfolder) {
       const videoDir = await targetDir.getDirectoryHandle('Video', { create: true });
       let ext = 'mp4';
       if (isM3u8Url(detail.videoUrl)) {
-        const { blob, ext: m3u8Ext } = await downloadM3u8AsMp4(detail.videoUrl);
+        const { blob, ext: m3u8Ext } = await downloadM3u8AsMp4(
+          detail.videoUrl,
+          (p) => onProgress?.(10 + Math.round((p.downloaded / p.total) * 80))
+        );
         ext = m3u8Ext;
+        onProgress?.(90);
         await writeFile(videoDir, `${safeName}.${ext}`, blob);
       } else {
+        onProgress?.(50);
         const blob = await fetchBlob(detail.videoUrl);
         ext = extensionFromMime(blob.type, extensionFromUrl(detail.videoUrl, 'mp4'));
+        onProgress?.(90);
         await writeFile(videoDir, `${safeName}.${ext}`, blob);
       }
       const mdContent = buildVideoMarkdown(detail, safeName, ext);
@@ -65,17 +73,24 @@ export async function downloadNote(
     } else {
       let ext = 'mp4';
       if (isM3u8Url(detail.videoUrl)) {
-        const { blob, ext: m3u8Ext } = await downloadM3u8AsMp4(detail.videoUrl);
+        const { blob, ext: m3u8Ext } = await downloadM3u8AsMp4(
+          detail.videoUrl,
+          (p) => onProgress?.(10 + Math.round((p.downloaded / p.total) * 80))
+        );
         ext = m3u8Ext;
+        onProgress?.(90);
         await writeFile(targetDir, `${safeName}.${ext}`, blob);
       } else {
+        onProgress?.(50);
         const blob = await fetchBlob(detail.videoUrl);
         ext = extensionFromMime(blob.type, extensionFromUrl(detail.videoUrl, 'mp4'));
+        onProgress?.(90);
         await writeFile(targetDir, `${safeName}.${ext}`, blob);
       }
       const mdContent = buildVideoMarkdown(detail, safeName, ext, '.');
       await writeFile(targetDir, `${safeName}.md`, mdContent);
     }
+    onProgress?.(100);
     return;
   }
 
@@ -87,6 +102,10 @@ export async function downloadNote(
     ? await targetDir.getDirectoryHandle('Image', { create: true })
     : await targetDir.getDirectoryHandle('Image', { create: true });
 
+  const liveVideos = detail.liveVideos ?? [];
+  const totalFiles = detail.images.length + liveVideos.length;
+  let completed = 0;
+
   const imageExts: string[] = [];
   for (let i = 0; i < detail.images.length; i++) {
     const url = detail.images[i];
@@ -94,10 +113,11 @@ export async function downloadNote(
     const ext = extensionFromMime(blob.type, extensionFromUrl(url, 'jpg'));
     imageExts.push(ext);
     await writeFile(imageDir, `${padIndex(i + 1)}.${ext}`, blob);
+    completed++;
+    onProgress?.(Math.round((completed / totalFiles) * 90));
   }
 
   // Download live photo videos alongside images
-  const liveVideos = detail.liveVideos ?? [];
   const liveVideoExts: Record<number, string> = {};
   for (const lv of liveVideos) {
     try {
@@ -108,6 +128,8 @@ export async function downloadNote(
     } catch {
       // Live video download failed, skip silently
     }
+    completed++;
+    onProgress?.(Math.round((completed / totalFiles) * 90));
   }
 
   const mdContent = buildMarkdownWithExts(
@@ -117,6 +139,7 @@ export async function downloadNote(
     config.createItemSubfolder ? 'Image' : 'Image'
   );
   await writeFile(targetDir, `${safeName}.md`, mdContent);
+  onProgress?.(100);
 }
 
 async function resolveTargetDir(
@@ -215,8 +238,16 @@ export async function verifyDirPermission(
   handle: FileSystemDirectoryHandle
 ): Promise<boolean> {
   const opts = { mode: 'readwrite' as const };
-  if ((await handle.queryPermission(opts)) === 'granted') return true;
-  return (await handle.requestPermission(opts)) === 'granted';
+  const query = await handle.queryPermission(opts);
+  if (query === 'granted') return true;
+  if (query === 'denied') return false;
+  // 'prompt' state: try requestPermission, but it may fail in iframe context
+  try {
+    return (await handle.requestPermission(opts)) === 'granted';
+  } catch {
+    // Iframe context may not support requestPermission; assume handle is still usable
+    return true;
+  }
 }
 
 export function isFileSystemAccessSupported(): boolean {

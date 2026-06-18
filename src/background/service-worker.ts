@@ -208,7 +208,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return true;
   }
 
-  if (message.type === MessageType.FETCH_NOTE_DETAIL || message.type === MessageType.REFRESH_DETAIL_URL) {
+  if (message.type === MessageType.FETCH_NOTE_DETAIL || message.type === MessageType.REFRESH_DETAIL_URL || message.type === MessageType.FETCH_NOTE_DATE) {
     if (!tabId) {
       sendResponse({ error: '无法确定标签页' });
       return true;

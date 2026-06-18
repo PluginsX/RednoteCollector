@@ -1,8 +1,9 @@
 {
   "manifest_version": 3,
-  "name": "RednoteCollector",
+  "default_locale": "zh_CN",
+  "name": "__MSG_extName__",
   "version": "1.0.0",
-  "description": "批量采集并下载小红书作者主页的视频与图文作品",
+  "description": "__MSG_extDesc__",
   "icons": {
     "16": "ico.png",
     "32": "ico.png",

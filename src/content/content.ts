@@ -196,19 +196,86 @@ function parseDateText(text: string): number | null {
   const s = text.trim();
   if (!s) return null;
 
-  // yyyy-MM-dd or yyyy/MM/dd
-  let m = s.match(/(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
+  const now = new Date();
+
+  // Strip known prefixes: "编辑于 ", "发布于 "
+  let cleaned = s.replace(/^(?:编辑于|发布于)\s*/, '');
+
+  // --- Absolute date formats ---
+
+  // yyyy-MM-dd or yyyy/MM/dd (e.g. "2024-04-12")
+  let m = cleaned.match(/(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
   if (m) {
     return new Date(`${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}T00:00:00`).getTime();
   }
 
   // yyyy年MM月dd日
-  m = s.match(/(\d{4})年(\d{1,2})月(\d{1,2})日?/);
+  m = cleaned.match(/(\d{4})年(\d{1,2})月(\d{1,2})日?/);
   if (m) {
     return new Date(`${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}T00:00:00`).getTime();
   }
 
-  // Unix timestamp (milliseconds)
+  // --- Relative time: "刚刚" ---
+  if (/^刚刚/.test(cleaned)) {
+    return new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  }
+
+  // --- Relative time: "X分钟前" ---
+  m = cleaned.match(/^(\d+)\s*分钟前/);
+  if (m) {
+    const d = new Date(now.getTime() - parseInt(m[1], 10) * 60 * 1000);
+    return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  }
+
+  // --- Relative time: "X小时前" ---
+  m = cleaned.match(/^(\d+)\s*小时前/);
+  if (m) {
+    const d = new Date(now.getTime() - parseInt(m[1], 10) * 3600 * 1000);
+    return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  }
+
+  // --- Relative time: "X天前" ---
+  m = cleaned.match(/^(\d+)\s*天前/);
+  if (m) {
+    const d = new Date(now.getTime() - parseInt(m[1], 10) * 86400 * 1000);
+    return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  }
+
+  // --- "昨天 HH:MM" or "昨天 HH:MM:ss" ---
+  m = cleaned.match(/^昨天\s*(\d{1,2}):(\d{2})/);
+  if (m) {
+    const d = new Date(now.getTime() - 86400 * 1000);
+    return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  }
+
+  // --- "昨天" alone ---
+  if (/^昨天/.test(cleaned)) {
+    const d = new Date(now.getTime() - 86400 * 1000);
+    return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  }
+
+  // --- "前天" ---
+  if (/^前天/.test(cleaned)) {
+    const d = new Date(now.getTime() - 2 * 86400 * 1000);
+    return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  }
+
+  // --- MM-DD (no year, with optional surrounding text like "06-09 河北") ---
+  m = cleaned.match(/(\d{1,2})[-/](\d{1,2})/);
+  if (m) {
+    const month = parseInt(m[1], 10);
+    const day = parseInt(m[2], 10);
+    if (month >= 1 && month <= 12 && day >= 1 && day <= 31) {
+      const year = now.getFullYear();
+      const date = new Date(year, month - 1, day);
+      if (date > now) {
+        date.setFullYear(year - 1);
+      }
+      return date.getTime();
+    }
+  }
+
+  // --- Unix timestamp (milliseconds) ---
   const ts = Number(s);
   if (!Number.isNaN(ts) && ts > 1_000_000_000_000) {
     return ts;

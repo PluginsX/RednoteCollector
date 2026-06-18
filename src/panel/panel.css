@@ -214,6 +214,28 @@ body {
   border-bottom: 1px solid #f0f0f0;
   text-align: left;
   vertical-align: middle;
+  background: transparent;
+  position: relative;
+  z-index: 999;
+}
+
+/* 行进度条背景 */
+.note-table tbody tr {
+  position: relative;
+  background: #fff;
+  transition: background 0.15s ease;
+}
+
+.note-table tbody tr.row-downloading {
+  background: linear-gradient(to right, #ffe8d6 var(--progress, 0%), #fff var(--progress, 0%));
+}
+
+.note-table tbody tr.row-done {
+  background: linear-gradient(to right, #e0efff var(--progress, 100%), #fff var(--progress, 100%));
+}
+
+.note-table tbody tr.row-error {
+  background: #fff2f0;
 }
 
 .note-table th {
@@ -223,7 +245,7 @@ body {
   font-weight: 600;
   font-size: 11px;
   color: #888;
-  z-index: 1;
+  z-index: 1000;
 }
 
 .col-idx { width: 36px; text-align: center; }

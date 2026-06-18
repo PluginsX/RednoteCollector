@@ -1,5 +1,5 @@
 import { build } from 'esbuild';
-import { copyFileSync, mkdirSync, existsSync, rmSync } from 'fs';
+import { copyFileSync, mkdirSync, existsSync, rmSync, cpSync } from 'fs';
 import { resolve } from 'path';
 
 const root = resolve(import.meta.dirname, '..');
@@ -17,6 +17,11 @@ function copyAssets() {
   copyFileSync(resolve(root, 'public/manifest.json'), resolve(dist, 'manifest.json'));
   copyFileSync(resolve(root, 'src/image/ico.png'), resolve(dist, 'ico.png'));
   copyFileSync(resolve(root, 'src/image/ico.svg'), resolve(imageDir, 'ico.svg'));
+  // Copy _locales for i18n
+  const localesDir = resolve(root, 'public/_locales');
+  if (existsSync(localesDir)) {
+    cpSync(localesDir, resolve(dist, '_locales'), { recursive: true });
+  }
 }
 
 async function main() {

@@ -51,7 +51,7 @@ const PANEL_CSS = `
   border-radius: 12px;
   display: flex;
   flex-direction: column;
-  background: #fff;
+  background: none;
 }
 
 .rednote-floating-panel.fullscreen-mode .rednote-floating-panel-wrapper {

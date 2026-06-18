@@ -104,6 +104,15 @@ function renderList(): void {
 
   list.forEach((item, idx) => {
     const tr = document.createElement('tr');
+    const progressPct = item.progress ?? 0;
+    tr.style.setProperty('--progress', `${progressPct}%`);
+    if (item.status === 'done') {
+      tr.classList.add('row-done');
+    } else if (item.status === 'downloading') {
+      tr.classList.add('row-downloading');
+    } else if (item.status === 'error') {
+      tr.classList.add('row-error');
+    }
     const statusLabel =
       item.status === 'done'
         ? '<span class="status-done">已下载</span>'
@@ -152,6 +161,7 @@ function escapeHtml(s: string): string {
 
 function formatTime(ts?: number): string {
   if (ts == null) return '未知';
+  if (ts === -1) return '获取失败';
   const d = new Date(ts);
   const y = d.getFullYear();
   const m = String(d.getMonth() + 1).padStart(2, '0');
@@ -223,7 +233,10 @@ async function downloadSingle(item: NoteItem, manageGlobalFlag = true): Promise<
   }
 
   try {
-    await downloadNote(item, rootDir, getConfig(), usedNames, authorName, tabId);
+    await downloadNote(item, rootDir, getConfig(), usedNames, authorName, tabId, (progress) => {
+      item.progress = progress;
+      renderList();
+    });
     item.status = 'done';
     if (manageGlobalFlag) setStatus(`已下载：${item.title}`);
   } catch (err) {
@@ -474,10 +487,11 @@ async function fetchDateFor(noteId: string): Promise<void> {
 
     if (result?.time != null) {
       item.time = result.time;
+    } else {
+      item.time = -1; // 获取失败
     }
-    // If there's an error, we just leave time as undefined (will show "未知")
   } catch {
-    // Silently ignore errors
+    item.time = -1; // 获取失败
   }
 
   dateFetchActive--;

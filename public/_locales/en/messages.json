@@ -1,0 +1,8 @@
+{
+  "extName": {
+    "message": "RednoteCollector - Xiaohongshu Archiving Tool"
+  },
+  "extDesc": {
+    "message": "Batch collection and local archiving tool for Xiaohongshu creators, supports bulk download of image-text and video works."
+  }
+}

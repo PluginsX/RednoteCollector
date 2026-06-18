@@ -15,6 +15,8 @@ export interface NoteItem {
   selected: boolean;
   status: NoteStatus;
   errorMessage?: string;
+  /** 下载进度 0-100，用于进度条背景 */
+  progress?: number;
 }
 
 export interface CollectProgressPayload {
